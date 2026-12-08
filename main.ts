@@ -15,7 +15,7 @@
 // In the grader's container MAKEFUN_BOT_DIR is /bot and the output
 // directory is /output.
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
@@ -33,5 +33,26 @@ try {
   copyFileSync(join(BOT_DIR, 'POSTS.json'), join(OUTPUT_DIR, 'POSTS.json'));
 } catch (err) {
   console.error(`Could not copy POSTS.json out of ${BOT_DIR}: ${(err as Error).message}`);
+  process.exit(1);
+}
+
+// Validate the copied file: it must be JSON with a `posts` array of
+// 1-4 strings, each one an x.com post URL. A bad copy must fail loudly
+// instead of silently handing the grader a broken POSTS.json.
+try {
+  const copied = JSON.parse(readFileSync(join(OUTPUT_DIR, 'POSTS.json'), 'utf8'));
+  const posts = copied?.posts;
+  const valid =
+    Array.isArray(posts) &&
+    posts.length >= 1 &&
+    posts.length <= 4 &&
+    posts.every((p) => typeof p === 'string' && p.startsWith('https://x.com/'));
+  if (!valid) {
+    throw new Error(
+      'POSTS.json must contain a "posts" array of 1-4 strings, each starting with "https://x.com/"',
+    );
+  }
+} catch (err) {
+  console.error(`Invalid POSTS.json in ${OUTPUT_DIR}: ${(err as Error).message}`);
   process.exit(1);
 }
